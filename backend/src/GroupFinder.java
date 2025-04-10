@@ -1,6 +1,6 @@
 import java.util.List;
 
-public class GroupFinder {
+public interface GroupFinder {
    /**
     * Finds connected pixel groups of 1s in an integer array representing a binary image.
     * 
@@ -31,7 +31,5 @@ public class GroupFinder {
     * @param image a rectangular 2D array containing only 1s and 0s
     * @return the found groups of connected pixels in descending order
     */
-   public static List<Group> findConnectedGroups(int[][] image) {
-      return null;
-   }
+   public List<Group> findConnectedGroups(int[][] image);
 }
