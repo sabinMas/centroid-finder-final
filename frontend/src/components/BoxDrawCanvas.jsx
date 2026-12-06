@@ -30,21 +30,25 @@ export function BoxDrawCanvas({ thumbnailUrl, onBoxChange }) {
     };
   }
 
-  function handleMouseDown(event) {
+  // Pointer events cover mouse, pen and finger, so a phone can draw the box too.
+  function handlePointerDown(event) {
     event.preventDefault();
+    // Keep receiving moves even if the finger or pointer leaves the box while dragging.
+    containerRef.current.setPointerCapture(event.pointerId);
     const { x, y } = getFraction(event);
     setDrag({ startX: x, startY: y });
     setDisplayBox(null);
   }
 
-  function handleMouseMove(event) {
+  function handlePointerMove(event) {
     if (!drag) return;
     const { x, y } = getFraction(event);
     setDisplayBox(normalizeRect(drag.startX, drag.startY, x, y));
   }
 
-  function handleMouseUp(event) {
+  function handlePointerUp(event) {
     if (!drag) return;
+    containerRef.current.releasePointerCapture(event.pointerId);
     const { x, y } = getFraction(event);
     const box = normalizeRect(drag.startX, drag.startY, x, y);
     setDrag(null);
@@ -87,11 +91,11 @@ export function BoxDrawCanvas({ thumbnailUrl, onBoxChange }) {
       </Typography>
       <Box
         ref={containerRef}
-        sx={{ position: 'relative', display: 'inline-block', width: '100%', userSelect: 'none' }}
-        onMouseDown={handleMouseDown}
-        onMouseMove={handleMouseMove}
-        onMouseUp={handleMouseUp}
-        onMouseLeave={function onLeave() { if (drag) setDrag(null); }}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={function onCancel() { setDrag(null); }}
+        sx={{ position: 'relative', display: 'inline-block', width: '100%', userSelect: 'none', touchAction: 'none' }}
       >
         <Box
           component="canvas"

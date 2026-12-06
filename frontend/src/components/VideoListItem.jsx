@@ -27,11 +27,13 @@ export function VideoListItem({ filename, onClick }) {
       }
       disablePadding
     >
-      <ListItemButton onClick={handleClick} divider>
+      {/* pr leaves room for the Metadata button, so a long filename never runs under it on a phone.
+          overflowWrap lets a long name without spaces wrap instead of pushing the row wider. */}
+      <ListItemButton onClick={handleClick} divider sx={{ pr: 14 }}>
         <ListItemIcon>
           <MovieIcon color="primary" />
         </ListItemIcon>
-        <ListItemText primary={filename} />
+        <ListItemText primary={filename} sx={{ overflowWrap: 'anywhere' }} />
       </ListItemButton>
     </ListItem>
   );
