@@ -21,8 +21,13 @@ export function JobStatusPanel({ status, result, error }) {
   if (status === 'processing') {
     return (
       <Stack spacing={1}>
-        <Alert severity="info">Processing video...</Alert>
-        <LinearProgress />
+        {/* The backend does not report a percentage, so the bar is indeterminate: it moves to show
+            the job is running, not how far along it is. Say so, so a slow job does not look stuck. */}
+        <Alert severity="info">
+          Processing video. This can take several minutes for a long video. The server does not
+          report progress yet, so the bar shows that the job is running, not how far along it is.
+        </Alert>
+        <LinearProgress aria-label="Processing video" />
       </Stack>
     );
   }
