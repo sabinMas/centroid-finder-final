@@ -1,0 +1,137 @@
+// Route: /preview/:filename
+// Live preview of one video's thumbnail: the user tunes target color and threshold
+// (computed in the browser by lib/centroid), then starts a backend processing job
+// (api/process.js) and watches its status.
+import { useState } from 'react';
+import { Link as RouterLink, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Alert, Box, Button, Container, Link, Paper, Stack, Typography } from '@mui/material';
+import ArrowBackIcon from '@mui/icons-material/ArrowBack';
+import { getThumbnailUrl } from '../api/thumbnail.js';
+import { startProcessingJob } from '../api/process.js';
+import { ThumbnailCanvas } from '../components/ThumbnailCanvas.jsx';
+import { ThresholdSlider } from '../components/ThresholdSlider.jsx';
+import { ColorPicker } from '../components/ColorPicker.jsx';
+import { JobStatusPanel } from '../components/JobStatusPanel.jsx';
+import { withLoading } from '../components/hoc/withLoading.jsx';
+import { addRecentJob } from '../lib/recentJobs.js';
+import { useJobPolling } from '../hooks/useJobPolling.js';
+import { isValidColorHex, isValidThreshold, loadSettings } from '../lib/settings.js';
+
+const JobStatusPanelWithLoading = withLoading(JobStatusPanel);
+
+/**
+ * Route: `/preview/:filename`
+ *
+ * Shows the video's thumbnail so the user can tune `targetColorHex` and `threshold`
+ * before submitting a backend processing job. Color and threshold can be pre-filled
+ * via `?color=RRGGBB&threshold=N` URL params (validated against saved settings on
+ * invalid input). Polls the job status after submission and stores each started job
+ * in recent-jobs localStorage so the Jobs page can list it.
+ *
+ * @returns {JSX.Element}
+ */
+export function VideoPreview() {
+  const { filename } = useParams();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+
+  const [targetColorHex, setTargetColorHex] = useState(function initColor() {
+    const param = searchParams.get('color');
+    if (isValidColorHex(param)) return param.toUpperCase();
+    return loadSettings().defaultColorHex;
+  });
+  const [threshold, setThreshold] = useState(function initThreshold() {
+    const param = searchParams.get('threshold');
+    if (param) {
+      const num = Number(param);
+      if (Number.isInteger(num) && isValidThreshold(num)) return num;
+    }
+    return loadSettings().defaultThreshold;
+  });
+  const [jobId, setJobId] = useState(null);
+  const [isSubmittingJob, setIsSubmittingJob] = useState(false);
+
+  const {
+    jobStatus, setJobStatus, pollError,
+    isActive: isJobActive, reset: resetPoll, retry: handlePollRetry,
+  } = useJobPolling(jobId);
+
+  async function handleProcessClick() {
+    setIsSubmittingJob(true);
+    try {
+      const { jobId: startedJobId } = await startProcessingJob(filename, targetColorHex, threshold);
+      resetPoll();
+      setJobId(startedJobId);
+      addRecentJob({
+        filename,
+        jobId: startedJobId,
+        targetColorHex,
+        threshold,
+        startedAt: new Date().toISOString(),
+      });
+    } catch (error) {
+      setJobStatus({ status: 'error', error: error.message });
+    } finally {
+      setIsSubmittingJob(false);
+    }
+  }
+
+  function handleBackClick() {
+    navigate('/videos');
+  }
+
+  return (
+    <Container maxWidth="lg" sx={{ py: 4 }}>
+      <Button startIcon={<ArrowBackIcon />} onClick={handleBackClick} sx={{ mb: 2 }}>
+        Back to Videos
+      </Button>
+      <Typography variant="h4" component="h1" gutterBottom>
+        {filename}
+      </Typography>
+      <Paper variant="outlined" sx={{ p: 2, mb: 1 }}>
+        <Stack direction={{ xs: 'column', md: 'row' }} spacing={3} sx={{ alignItems: { md: 'center' } }}>
+          <ColorPicker valueHex={targetColorHex} onChange={setTargetColorHex} />
+          <Box sx={{ flex: 1, minWidth: 200 }}>
+            <ThresholdSlider value={threshold} onChange={setThreshold} />
+          </Box>
+          <Button
+            variant="contained"
+            size="large"
+            onClick={handleProcessClick}
+            disabled={isSubmittingJob || isJobActive}
+          >
+            Process Video
+          </Button>
+        </Stack>
+      </Paper>
+      <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 3 }}>
+        Click the left frame to pick a color. Not sure what these settings do?{' '}
+        <Link component={RouterLink} to="/help" variant="caption">See Help</Link>
+      </Typography>
+      <ThumbnailCanvas
+        thumbnailUrl={getThumbnailUrl(filename)}
+        targetColorHex={targetColorHex}
+        threshold={threshold}
+        onColorSample={setTargetColorHex}
+      />
+      <Box sx={{ mt: 3 }}>
+        <JobStatusPanelWithLoading
+          loading={isSubmittingJob}
+          status={jobStatus?.status ?? null}
+          result={jobStatus?.result}
+          error={jobStatus?.error}
+        />
+        {pollError && (
+          <Box sx={{ mt: 2 }}>
+            <Alert severity="error" sx={{ mb: 1 }}>
+              {pollError}
+            </Alert>
+            <Button variant="outlined" onClick={handlePollRetry}>
+              Try again
+            </Button>
+          </Box>
+        )}
+      </Box>
+    </Container>
+  );
+}
